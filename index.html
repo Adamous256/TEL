@@ -91,6 +91,18 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 .pf-name .flag{height:20px}
 .fl{text-align:center;width:84px;padding-right:36px}
 .fl .flag{margin:0}
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rflag{width:36px;flex:none;display:flex;justify-content:center}
+.rflag .flag{height:24px;margin:0;border-radius:3px}
+.rinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+.rinfo b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rinfo small{color:var(--dim)}
+.ryt{flex:none;display:block;width:44px;line-height:0}
+.ryt svg{width:100%;height:auto}
+.ryt rect{fill:#e8e8e8}
+.ryt path{fill:#222}
+.ryt:hover rect{fill:#fff}
+:root[data-theme="light"] .ryt rect{fill:#d6d6d6}
 </style>
 </head>
 <body>
@@ -221,7 +233,7 @@ function renderDetail(){
     <div><span>Verifier</span>${esc(l.verifier)}</div><div><span>Creators</span>${l.creators.map(esc).join(", ")}</div><div><span>Song</span>${esc(l.song||"—")}</div>
   </div>`;
   $("#recs").innerHTML=l.records.length
-    ?`<h2>Records</h2>`+l.records.map(r=>`<div class="rec"><a href="${esc(r.link)}" target="_blank" rel="noopener">${flag(r.user)}${esc(r.user)}</a><small>${r.percent&&r.percent<100?esc(r.percent)+"% · ":""}${esc(r.hz||"?")} Hz</small></div>`).join("")
+    ?`<h2>Records</h2>`+l.records.map(r=>{const d=r.date&&!isNaN(new Date(r.date))?new Date(r.date).toLocaleDateString("en-US",{timeZone:"UTC"}):"";const sub=[d,r.percent&&r.percent<100?r.percent+"%":"",r.hz?r.hz+" Hz":""].filter(Boolean).join(" · ");return `<div class="rrow"><span class="rflag">${flag(r.user)}</span><div class="rinfo"><b>${esc(r.user)}</b>${sub?`<small>${esc(sub)}</small>`:""}</div>${/^https?:\/\//i.test(r.link||"")?`<a class="ryt" href="${esc(r.link)}" target="_blank" rel="noopener" aria-label="Watch the video"><svg viewBox="0 0 48 34" aria-hidden="true"><rect width="48" height="34" rx="9"/><path d="M19 9l14 8-14 8z"/></svg></a>`:""}</div>`}).join("")
     :`<h2>No records</h2><p class="empty">Be the first to submit one.</p>`;
 }
 function renderLB(){
