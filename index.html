@@ -16,7 +16,6 @@ html,body{height:100%}
 body{font-family:Poppins,system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
 a{color:inherit}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 24px;height:72px;border-bottom:1px solid var(--line);flex:none}
-header { background: url("assets/banner.png") center / cover no-repeat #141414; }
 .brand{font-weight:700;font-size:24px;text-decoration:none;color:var(--accent)}
 nav{display:flex;gap:6px}
 nav a{padding:9px 16px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;text-transform:uppercase;color:var(--dim)}
@@ -88,6 +87,8 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 .btn.ok{background:#1d3a22;color:#d8f5de}.btn.bad{background:#3a1d1d;color:#f5d8d8}
 @media(max-width:760px){.r-level{grid-template-columns:1fr}}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.flag{height:14px;width:auto;vertical-align:-2px;margin-right:6px;border-radius:2px}
+.pf-name .flag{height:20px}
 </style>
 </head>
 <body>
@@ -178,9 +179,11 @@ const DATA_PATH = "data";        // folder with _list.json and one .json per lev
 /* ===================== */
 const SAMPLE=[{id:100000001,name:"Sample Level",difficulty:"Medium Demon",creators:["Creator"],verifier:"Player",video:"dQw4w9WgXcQ",password:"",song:"",description:"Shown only when data/ cannot be loaded (for example when the file is opened without a web server).",tags:[],records:[]}];
 let LEVELS=[];
+let PLAYERS={};
 const ytId=u=>{u=String(u||"").trim();if(/^[\w-]{11}$/.test(u))return u;const m=u.match(/(?:[?&]v=|youtu\.be\/|\/(?:embed|shorts|live|v)\/)([\w-]{11})/);return m?m[1]:""};
 const norm=d=>({id:d.id??"",name:d.name||"Unnamed",difficulty:d.difficulty||"",creators:d.creators?.length?d.creators:(d.author?[d.author]:[]),verifier:d.verifier||"",video:ytId(d.video)||ytId(d.verification),vurl:d.verification||"",password:d.password||"",song:d.song||"",description:d.description||"",tags:d.tags||[],records:d.records||[]});
 async function loadData(){
+  try{PLAYERS=Object.fromEntries(Object.entries(await (await fetch("players.json",{cache:"no-cache"})).json()).map(([k,v])=>[k.toLowerCase(),String(v).toLowerCase()]))}catch{}
   try{
     const list=await (await fetch(`${DATA_PATH}/_list.json`,{cache:"no-cache"})).json();
     const all=await Promise.all(list.map(async n=>{try{const r=await fetch(`${DATA_PATH}/${encodeURIComponent(n)}.json`,{cache:"no-cache"});return r.ok?norm(await r.json()):null}catch{return null}}));
@@ -192,6 +195,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const points=r=>Math.max(1,Math.round(500*Math.pow(0.96,r-1)));
 const iconTag=d=>d?`<img class="dif" src="assets/${d.toLowerCase().replaceAll(" ","_")}.png" alt="${esc(d)}" onerror="this.remove()">`:"";
+const flag=n=>{const c=PLAYERS[String(n||"").trim().toLowerCase()];return /^[a-z]{2}$/.test(c||"")?`<img class="flag" src="https://flagcdn.com/24x18/${c}.png" alt="${c.toUpperCase()}" title="${c.toUpperCase()}" onerror="this.remove()">`:""};
 let sel=0;
 
 function renderRows(){
@@ -215,7 +219,7 @@ function renderDetail(){
     <div><span>Verifier</span>${esc(l.verifier)}</div><div><span>Creators</span>${l.creators.map(esc).join(", ")}</div><div><span>Song</span>${esc(l.song||"—")}</div>
   </div>`;
   $("#recs").innerHTML=l.records.length
-    ?`<h2>Records</h2>`+l.records.map(r=>`<div class="rec"><a href="${esc(r.link)}" target="_blank" rel="noopener">${flag(r.user)}${esc(r.user)}</a>${r.percent&&r.percent<100?esc(r.percent)+"% · ":""}${esc(r.hz||"?")} Hz</small></div>`).join("")
+    ?`<h2>Records</h2>`+l.records.map(r=>`<div class="rec"><a href="${esc(r.link)}" target="_blank" rel="noopener">${flag(r.user)}${esc(r.user)}</a><small>${r.percent&&r.percent<100?esc(r.percent)+"% · ":""}${esc(r.hz||"?")} Hz</small></div>`).join("")
     :`<h2>No records</h2><p class="empty">Be the first to submit one.</p>`;
 }
 function renderLB(){
@@ -225,7 +229,7 @@ function renderLB(){
     add(l.verifier,p);
     l.records.filter(r=>(r.percent??100)>=100).forEach(r=>add(r.user,Number.isFinite(r.points)?r.points:p));});
   const rows=Object.entries(t).sort((a,b)=>b[1].pts-a[1].pts);
-  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td>${flag(u)}${esc(u)}</td>
+  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td>${flag(u)}${esc(u)}</td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
 }
 function route(){
   const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules"].includes(v)?v:"list";
@@ -362,11 +366,11 @@ route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette
         const name = r.user ?? r.player ?? r.name;
         const pct = Number(r.percent ?? r.progress ?? 0);
         const k = key(name);
-        if (k && (!best.has(k) || pct > best.get(k).pct)) best.set(k, { name, pct, link: r.link });
+        if (k && (!best.has(k) || pct > best.get(k).pct)) best.set(k, { name, pct, link: r.link, points: r.points });
       });
       best.forEach((r) => {
         const p = get(r.name);
-        if (r.pct >= need) p.beaten.push({ l, rank, value, link: r.link });
+        if (r.pct >= need) p.beaten.push({ l, rank, value: Number.isFinite(r.points) ? r.points : value, link: r.link });
         else p.progress.push({ l, rank, pct: r.pct, link: r.link });
       });
 
@@ -408,7 +412,7 @@ route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette
       items.length ? `<h3>${title} (${items.length})</h3><ul class="pf-list">${items.map((x) => row(x, meta(x))).join("")}</ul>` : "";
 
     return `
-      <h3 class="pf-name">${h(p.name)}</h3>
+      <h3 class="pf-name">${typeof flag === "function" ? flag(p.name) : ""}${h(p.name)}</h3>
       <div class="pf-stats">
         ${stat(p.points, "Points")}
         ${stat(pos ? "#" + pos : "-", `Rank of ${ranked.length} players`)}
