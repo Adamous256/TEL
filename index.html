@@ -215,7 +215,7 @@ function renderDetail(){
     <div><span>Verifier</span>${esc(l.verifier)}</div><div><span>Creators</span>${l.creators.map(esc).join(", ")}</div><div><span>Song</span>${esc(l.song||"—")}</div>
   </div>`;
   $("#recs").innerHTML=l.records.length
-    ?`<h2>Records</h2>`+l.records.map(r=>`<div class="rec"><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.user)}</a><small>${r.percent&&r.percent<100?esc(r.percent)+"% · ":""}${esc(r.hz||"?")} Hz</small></div>`).join("")
+    ?`<h2>Records</h2>`+l.records.map(r=>`<div class="rec"><a href="${esc(r.link)}" target="_blank" rel="noopener">${flag(r.user)}${esc(r.user)}</a>${r.percent&&r.percent<100?esc(r.percent)+"% · ":""}${esc(r.hz||"?")} Hz</small></div>`).join("")
     :`<h2>No records</h2><p class="empty">Be the first to submit one.</p>`;
 }
 function renderLB(){
