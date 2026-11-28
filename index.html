@@ -89,6 +89,8 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .flag{height:14px;width:auto;vertical-align:-2px;margin-right:6px;border-radius:2px}
 .pf-name .flag{height:20px}
+.fl{text-align:center;width:84px;padding-right:36px}
+.fl .flag{margin:0}
 </style>
 </head>
 <body>
@@ -229,7 +231,7 @@ function renderLB(){
     add(l.verifier,p);
     l.records.filter(r=>(r.percent??100)>=100).forEach(r=>add(r.user,Number.isFinite(r.points)?r.points:p));});
   const rows=Object.entries(t).sort((a,b)=>b[1].pts-a[1].pts);
-  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td>${flag(u)}${esc(u)}</td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
+  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th></th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td class="fl">${flag(u)}</td><td>${esc(u)}</td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
 }
 function route(){
   const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules"].includes(v)?v:"list";
