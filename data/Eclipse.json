@@ -16,6 +16,13 @@
             "percent": 100,
             "hz": 60,
             "points": 6
+        },
+        {
+            "user": "arcticreacho7",
+            "link": "-",
+            "percent": 100,
+            "hz": 60,
+            "points": 5
         }
     ],
     "difficulty": "Hard",
