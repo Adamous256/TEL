@@ -10,7 +10,15 @@
     "verification": "https://youtu.be/3qDSuEYqYMY",
     "percentToQualify": 100,
     "password": "1234",
-    "records": [],
+    "records": [
+        {
+            "user": "Adamous256",
+            "link": "https://youtu.be/Q69Zhb_PFrs",
+            "percent": 100,
+            "hz": 240,
+            "points": 480
+        }
+    ],
     "tags": [
         "Wave",
         "2.2",
