@@ -23,6 +23,13 @@
             "percent": 100,
             "hz": 60,
             "points": 5
+        },
+        {
+            "user": "Arrow",
+            "link": "-",
+            "percent": 100,
+            "hz": 240,
+            "points": 5
         }
     ],
     "difficulty": "Hard",
