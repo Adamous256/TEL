@@ -15,5 +15,13 @@
         "2x Speed",
         "Well Decorated"
     ],
-    "records": []
+    "records": [
+        {
+            "user": "Arrow",
+            "link": "https://youtu.be/4TZw-PWTT64?si=7D2rus4pm5ED2RGE",
+            "percent": 100,
+            "hz": 240,
+            "points": 9
+        }
+    ]
 }
