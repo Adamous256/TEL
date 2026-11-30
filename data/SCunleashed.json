@@ -30,6 +30,13 @@
             "percent": 100,
             "hz": 60,
             "points": 31
+        },
+        {
+            "user": "Arrow",
+            "link": "https://youtu.be/pu4ShBfM6XY?si=sEQm8hpx7dqfRoZA",
+            "percent": 100,
+            "hz": 240,
+            "points": 28
         }
     ],
     "difficulty": "Easy Demon"
