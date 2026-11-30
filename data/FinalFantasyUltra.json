@@ -37,6 +37,13 @@
             "percent": 100,
             "hz": 60,
             "points": 7
+        },
+        {
+            "user": "Arrow",
+            "link": "https://youtu.be/dT6sRpsz5kU?si=se2BaZibyRXvgQMG",
+            "percent": 100,
+            "hz": 240,
+            "points": 6
         }
     ],
     "difficulty": "Hard",
