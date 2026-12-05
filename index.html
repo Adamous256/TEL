@@ -129,6 +129,22 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 .pp-row small{color:var(--dim);white-space:nowrap}
 .pp-msg{text-align:center;padding:50px 10px}
 .pp-msg .btn{margin-top:14px}
+.sf-wrap{max-width:820px;margin:0 auto}
+.sf-title{justify-content:center;border:0;text-align:center}
+.sf-note{text-align:center;color:var(--dim);margin:20px 0}
+.sf-note a{color:var(--accent)}
+.sf{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sf label{display:flex;flex-direction:column;gap:6px;font-weight:500}
+.sf .wide,.sf .sf-as,.sf .sf-go{grid-column:1/-1}
+.sf input,.sf select,.sf textarea{padding:11px 14px;border-radius:10px;border:0;background:var(--row);color:var(--text);font:inherit}
+.sf .req{color:var(--accent)}
+.sf-as{color:var(--dim)}
+.sf-go{justify-self:center;padding:12px 40px;font-size:16px}
+.sf-go:disabled{opacity:.6;cursor:default}
+.sf-msg{text-align:center;margin-top:14px;min-height:1.4em}
+.pp-req{display:flex;gap:8px;justify-content:center;margin:14px 0}
+.pp-req input{padding:10px 14px;border-radius:10px;border:0;background:var(--row);color:var(--text);font:inherit}
+@media(max-width:700px){.sf{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -139,7 +155,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
     <a href="#leaderboard" data-v="leaderboard">Leaderboard</a>
     <a href="#roulette" data-v="roulette">Roulette</a>
     <a href="#rules" data-v="rules">Rules</a>
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLScPp6rMxPlLm3uTx0dNmcqfecFL34YupZEXIr5eUyl0xDLtRA/viewform?usp=publish-editor" target="_blank" rel="noopener">Submit a record</a>
+    <a href="#submit" data-v="submit">Submit a record</a>
   </nav>
   <div class="right">
     <button class="btn" id="acct" type="button">Login</button>
@@ -157,6 +173,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
     <div class="card" id="detail"></div>
     <div class="card" id="recs"></div>
   </section>
+  <section class="view" id="v-submit"><div class="card pp" id="sub"></div></section>
   <section class="view" id="v-profile"><div class="card pp" id="profile"></div></section>
   <section class="view" id="v-leaderboard"><div class="page card" id="lb"></div></section>
   <section class="view" id="v-roulette"><div class="page card">
@@ -223,10 +240,14 @@ const REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/,
 const AUTH_KEY = "tel-discord-user";
 let ME = null;      // { id, name, avatar, until } once logged in
 let ACCOUNTS = {};  // discord id -> player name, loaded from accounts.json
+// Address of the Cloudflare Worker (see worker.js). Paste it between the quotes once it is online.
+const API_URL = "https://tel-api.admous256-2011.workers.dev/";
+// Used only while API_URL is not set up yet
+const OLD_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScPp6rMxPlLm3uTx0dNmcqfecFL34YupZEXIr5eUyl0xDLtRA/viewform?usp=publish-editor";
 try {
   const u = JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
   if (u && /^\d+$/.test(String(u.id)) && u.until > Date.now()) {
-    ME = { id: String(u.id), name: String(u.name || ""), avatar: /^\w*$/.test(String(u.avatar || "")) ? String(u.avatar || "") : "", until: u.until };
+    ME = { id: String(u.id), name: String(u.name || ""), avatar: /^\w*$/.test(String(u.avatar || "")) ? String(u.avatar || "") : "", token: /^[\w.-]*$/.test(String(u.token || "")) ? String(u.token || "") : "", until: u.until };
   }
 } catch {}
 const authHash = new URLSearchParams(location.hash.slice(1));
@@ -240,7 +261,7 @@ if (authHash.get("access_token") || authHash.get("error")) {
     fetch("https://discord.com/api/users/@me", { headers: { Authorization: "Bearer " + token } })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u) => {
-        ME = { id: String(u.id).replace(/\D/g, ""), name: u.global_name || u.username || "Player", avatar: String(u.avatar || "").replace(/\W/g, ""), until: Date.now() + expires * 1000 };
+        ME = { id: String(u.id).replace(/\D/g, ""), name: u.global_name || u.username || "Player", avatar: String(u.avatar || "").replace(/\W/g, ""), token: String(token).replace(/[^\w.-]/g, ""), until: Date.now() + expires * 1000 };
         try { localStorage.setItem(AUTH_KEY, JSON.stringify(ME)); } catch {}
         updateAccountUi();
         renderProfile();
@@ -308,10 +329,11 @@ function renderLB(){
   $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th></th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td class="fl">${flag(u)}</td><td><a class="plink" href="#player/${encodeURIComponent(u)}">${esc(u)}</a></td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
 }
 function route(){
-  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules"].includes(v)?v:(v==="profile"||v.startsWith("player/"))?"profile":"list";
+  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules","submit"].includes(v)?v:(v==="profile"||v.startsWith("player/"))?"profile":"list";
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+id));
   document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===id));
   if(id==="profile")renderProfile();
+  if(id==="submit")renderSubmit();
 }
 const RKEY="tel-roulette";
 let RS=null,rView="menu";
@@ -400,8 +422,6 @@ $("#r-file").addEventListener("change",async e=>{
 $("#rows").addEventListener("click",e=>{const b=e.target.closest(".row");if(!b)return;sel=+b.dataset.i;renderRows();renderDetail()});
 $("#q").addEventListener("input",renderRows);
 $("#theme").addEventListener("click",()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"});
-addEventListener("hashchange",route);
-route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette();renderProfile()});
 /* ===== LOGIN BUTTON + PROFILE PAGE ===== */
 const VERIFIER_GETS_CREDIT = true; // true: verifying a level counts as beating it (points + Completed tab)
 const pkey = (s) => String(s ?? "").trim().toLowerCase();
@@ -483,7 +503,9 @@ function renderProfile() {
   } else {
     if (!ME) return msg(`<h2>Your profile</h2><p>Login with Discord to see your profile.</p><button class="btn" id="pp-login" type="button">Login with Discord</button>`);
     name = ACCOUNTS[ME.id] || "";
-    if (!name) return msg(`<h2>${esc(ME.name)}</h2><p>Your Discord account is not linked to a player yet.<br>Ask a staff member to link it with the /link command, then refresh this page.</p><button class="btn alt" id="pp-logout" type="button">Logout</button>`);
+    if (!name) return msg(`<h2>${esc(ME.name)}</h2>` + (apiReady()
+      ? `<p>Your Discord account is not linked to a player yet.<br>Type the name you play under, exactly as it appears in the records, and staff will approve the link.</p><div class="pp-req"><input id="pp-name" maxlength="32" placeholder="Player name" aria-label="Player name"><button class="btn" id="pp-req" type="button">Request link</button></div><p class="empty" id="pp-status" aria-live="polite"></p><button class="btn alt" id="pp-logout" type="button">Logout</button>`
+      : `<p>Your Discord account is not linked to a player yet.<br>Ask a staff member to link it with the /link command, then refresh this page.</p><button class="btn alt" id="pp-logout" type="button">Logout</button>`));
     isOwn = true;
   }
   if (!LEVELS.length) return msg("Loading...");
@@ -532,9 +554,87 @@ $("#profile").addEventListener("click", (e) => {
   else if (b.dataset.i !== undefined) { sel = +b.dataset.i; location.hash = "#list"; renderRows(); renderDetail(); }
   else if (b.id === "pp-login") startLogin();
   else if (b.id === "pp-logout") logout();
+  else if (b.id === "pp-req") requestLink();
 });
 $("#acct").addEventListener("click", () => { if (ME) location.hash = "#profile"; else startLogin(); });
 updateAccountUi();
+
+/* ===== SUBMIT A RECORD ===== */
+function apiReady() { return /^https:\/\//.test(API_URL); }
+async function api(path, body) {
+  const r = await fetch(API_URL.replace(/\/$/, "") + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, token: ME && ME.token }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
+  return j;
+}
+async function requestLink() {
+  const status = $("#pp-status"), btn = $("#pp-req"), name = $("#pp-name").value.trim();
+  if (!ME.token) { startLogin(); return; }
+  if (name.length < 2) { status.textContent = "Type your player name first."; return; }
+  btn.disabled = true;
+  status.textContent = "Sending...";
+  try {
+    await api("/link-request", { name });
+    status.textContent = "Request sent. Staff will review it, then refresh this page.";
+  } catch (e) {
+    status.textContent = e.message;
+    btn.disabled = false;
+  }
+}
+function renderSubmit() {
+  const el = $("#sub");
+  if (!el || !$("#v-submit").classList.contains("on")) return;
+  const wrap = (html) => { el.innerHTML = `<div class="sf-wrap"><h1 class="sf-title">Record submission</h1>${html}</div>`; };
+  if (!apiReady()) return wrap(`<p class="sf-note">Online submissions are not set up yet. Please use the <a href="${OLD_FORM_URL}" target="_blank" rel="noopener">submission form</a> for now.</p>`);
+  if (!ME || !ME.token) return wrap(`<p class="sf-note">Login with Discord to submit a record.</p><div class="pp-msg"><button class="btn" id="sf-login" type="button">Login with Discord</button></div>`);
+  if (!LEVELS.length) return wrap(`<p class="sf-note">Loading...</p>`);
+  const linked = ACCOUNTS[ME.id];
+  wrap(`<form id="sf" class="sf" novalidate>
+      <label>Level <span class="req">*</span><input name="level" list="sf-levels" placeholder="Search a level" autocomplete="off"></label>
+      <datalist id="sf-levels">${LEVELS.map((l) => `<option value="${esc(l.name)}">`).join("")}</datalist>
+      <label>Completion link <span class="req">*</span><input name="link" type="url" placeholder="Video link to your completion"></label>
+      <label>Device <span class="req">*</span><select name="device"><option value="">Select a device</option><option>PC</option><option>Mobile</option></select></label>
+      <label>Hz<input name="hz" type="number" min="1" max="1000" placeholder="Click rate (Hz), if known"></label>
+      <label>Raw footage<input name="raw" type="url" placeholder="Link to your raw footage"></label>
+      ${linked ? `<p class="sf-as">Submitting as <b>${esc(linked)}</b></p>` : `<label>Player name <span class="req">*</span><input name="player" maxlength="40" placeholder="The name you play under"></label>`}
+      <label class="wide">Additional notes<textarea name="notes" maxlength="500" rows="3" placeholder="Anything you'd like the staff to know"></textarea></label>
+      <button class="btn sf-go" type="submit">Submit record</button>
+    </form>
+    <p class="sf-msg" id="sf-msg" aria-live="polite"></p>`);
+}
+$("#sub").addEventListener("click", (e) => { if (e.target.id === "sf-login") startLogin(); });
+$("#sub").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id !== "sf") return;
+  const msg = $("#sf-msg"), go = f.querySelector(".sf-go");
+  const v = (n) => ((f.elements[n] && f.elements[n].value) || "").trim();
+  const isUrl = (x) => /^https?:\/\/\S+$/i.test(x);
+  const level = LEVELS.find((l) => l.name.toLowerCase() === v("level").toLowerCase());
+  if (!level) { msg.textContent = "Pick a level from the list."; return; }
+  if (!isUrl(v("link"))) { msg.textContent = "The completion link must be a full link (starting with https://)."; return; }
+  if (!v("device")) { msg.textContent = "Select your device."; return; }
+  if (v("raw") && !isUrl(v("raw"))) { msg.textContent = "The raw footage link must be a full link (starting with https://)."; return; }
+  if (!ACCOUNTS[ME.id] && !v("player")) { msg.textContent = "Enter your player name."; return; }
+  go.disabled = true;
+  msg.textContent = "Sending...";
+  try {
+    await api("/submit", { level: level.name, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
+    f.reset();
+    msg.textContent = "Submitted! Staff will review your record soon.";
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+  go.disabled = false;
+});
+
+/* ===== START ===== */
+addEventListener("hashchange",route);
+route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette();renderProfile();renderSubmit()});
 </script>
 </body>
 </html>
