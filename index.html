@@ -103,6 +103,32 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 .ryt path{fill:#222}
 .ryt:hover rect{fill:#fff}
 :root[data-theme="light"] .ryt rect{fill:#d6d6d6}
+#acct{display:flex;align-items:center;gap:8px}
+#acct.has-av{padding:5px 14px 5px 5px}
+#acct .av{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.plink{text-decoration:none}.plink:hover{text-decoration:underline}
+.pp{max-width:1100px;margin:0 auto;width:100%}
+.pp-grid{display:grid;grid-template-columns:300px 1fr;gap:28px;align-items:start}
+@media(max-width:800px){.pp-grid{grid-template-columns:1fr}}
+.pp-side{text-align:center}
+.pp-av{width:128px;height:128px;border-radius:50%;object-fit:cover;background:var(--row);display:grid;place-items:center;font-size:52px;font-weight:700;margin:0 auto 12px;color:var(--dim)}
+.pp-name{font-size:30px;font-weight:700;border:0;justify-content:center;padding:0;margin-bottom:4px}
+.pp-name .flag{height:22px}
+.pp-sub{color:var(--dim);font-size:14px;margin-bottom:6px;min-height:1em}
+.pp-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;text-align:left}
+.pp-stat{background:var(--row);border-radius:8px;padding:10px 12px}
+.pp-stat b{display:block;font-size:20px;overflow-wrap:anywhere}
+.pp-stat span{font-size:13px;color:var(--dim)}
+.pp-tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.pp-tabs button{background:none;border:0;color:var(--dim);font:inherit;font-size:18px;font-weight:700;padding:8px 0;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.pp-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.pp-row{display:flex;align-items:center;gap:12px;width:100%;padding:9px 14px;border:0;background:var(--row);color:inherit;font:inherit;text-align:left;border-radius:6px;margin-bottom:6px;cursor:pointer}
+.pp-row:hover{filter:brightness(1.15)}
+.pp-row .rank{width:44px}
+.pp-row .nm{flex:1}
+.pp-row small{color:var(--dim);white-space:nowrap}
+.pp-msg{text-align:center;padding:50px 10px}
+.pp-msg .btn{margin-top:14px}
 </style>
 </head>
 <body>
@@ -116,6 +142,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
     <a href="https://docs.google.com/forms/d/e/1FAIpQLScPp6rMxPlLm3uTx0dNmcqfecFL34YupZEXIr5eUyl0xDLtRA/viewform?usp=publish-editor" target="_blank" rel="noopener">Submit a record</a>
   </nav>
   <div class="right">
+    <button class="btn" id="acct" type="button">Login</button>
     <button class="btn round" id="theme" aria-label="Toggle light and dark theme">☀</button>
     <a class="btn" href="https://discord.gg/4RGvmf4Zm9" target="_blank" rel="noopener">Discord</a>
   </div>
@@ -130,6 +157,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
     <div class="card" id="detail"></div>
     <div class="card" id="recs"></div>
   </section>
+  <section class="view" id="v-profile"><div class="card pp" id="profile"></div></section>
   <section class="view" id="v-leaderboard"><div class="page card" id="lb"></div></section>
   <section class="view" id="v-roulette"><div class="page card">
     <div id="r-menu">
@@ -187,6 +215,39 @@ th{color:var(--accent);font-weight:500;font-size:14px}
   </div></section>
 </main>
 <script>
+/* ===== DISCORD LOGIN =====
+   Public client ID of the Discord application (safe to keep in the page). The address this site
+   opens at must be added in the Developer Portal under OAuth2 > Redirects (same address, with the final "/"). */
+const DISCORD_CLIENT_ID = "1542831812274036827";
+const REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/, "");
+const AUTH_KEY = "tel-discord-user";
+let ME = null;      // { id, name, avatar, until } once logged in
+let ACCOUNTS = {};  // discord id -> player name, loaded from accounts.json
+try {
+  const u = JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
+  if (u && /^\d+$/.test(String(u.id)) && u.until > Date.now()) {
+    ME = { id: String(u.id), name: String(u.name || ""), avatar: /^\w*$/.test(String(u.avatar || "")) ? String(u.avatar || "") : "", until: u.until };
+  }
+} catch {}
+const authHash = new URLSearchParams(location.hash.slice(1));
+if (authHash.get("access_token") || authHash.get("error")) {
+  const token = authHash.get("access_token");
+  const stateOk = !!authHash.get("state") && authHash.get("state") === sessionStorage.getItem("tel-oauth-state");
+  sessionStorage.removeItem("tel-oauth-state");
+  const expires = Number(authHash.get("expires_in")) || 3600;
+  history.replaceState(null, "", REDIRECT_URI + (token && stateOk ? "#profile" : "#list"));
+  if (token && stateOk) {
+    fetch("https://discord.com/api/users/@me", { headers: { Authorization: "Bearer " + token } })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((u) => {
+        ME = { id: String(u.id).replace(/\D/g, ""), name: u.global_name || u.username || "Player", avatar: String(u.avatar || "").replace(/\W/g, ""), until: Date.now() + expires * 1000 };
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(ME)); } catch {}
+        updateAccountUi();
+        renderProfile();
+      })
+      .catch(() => {});
+  }
+}
 /* ===== SETTINGS ===== */
 const MAIN_SIZE = 75;            // ranks after this appear under "Extended list"
 const DATA_PATH = "data";        // folder with _list.json and one .json per level
@@ -195,9 +256,10 @@ const SAMPLE=[{id:100000001,name:"Sample Level",difficulty:"Medium Demon",creato
 let LEVELS=[];
 let PLAYERS={};
 const ytId=u=>{u=String(u||"").trim();if(/^[\w-]{11}$/.test(u))return u;const m=u.match(/(?:[?&]v=|youtu\.be\/|\/(?:embed|shorts|live|v)\/)([\w-]{11})/);return m?m[1]:""};
-const norm=d=>({id:d.id??"",name:d.name||"Unnamed",difficulty:d.difficulty||"",creators:d.creators?.length?d.creators:(d.author?[d.author]:[]),verifier:d.verifier||"",video:ytId(d.video)||ytId(d.verification),vurl:d.verification||"",password:d.password||"",song:d.song||"",description:d.description||"",tags:d.tags||[],records:d.records||[]});
+const norm=d=>({id:d.id??"",name:d.name||"Unnamed",difficulty:d.difficulty||"",creators:d.creators?.length?d.creators:(d.author?[d.author]:[]),verifier:d.verifier||"",video:ytId(d.video)||ytId(d.verification),vurl:d.verification||"",password:d.password||"",song:d.song||"",description:d.description||"",tags:d.tags||[],records:d.records||[],verifierPoints:d.verifierPoints});
 async function loadData(){
   try{PLAYERS=Object.fromEntries(Object.entries(await (await fetch("players.json",{cache:"no-cache"})).json()).map(([k,v])=>[k.toLowerCase(),String(v).toLowerCase()]))}catch{}
+  try{ACCOUNTS=await (await fetch("accounts.json",{cache:"no-cache"})).json()}catch{}
   try{
     const list=await (await fetch(`${DATA_PATH}/_list.json`,{cache:"no-cache"})).json();
     const all=await Promise.all(list.map(async n=>{try{const r=await fetch(`${DATA_PATH}/${encodeURIComponent(n)}.json`,{cache:"no-cache"});return r.ok?norm(await r.json()):null}catch{return null}}));
@@ -233,22 +295,23 @@ function renderDetail(){
     <div><span>Verifier</span>${esc(l.verifier)}</div><div><span>Creators</span>${l.creators.map(esc).join(", ")}</div><div><span>Song</span>${esc(l.song||"—")}</div>
   </div>`;
   $("#recs").innerHTML=l.records.length
-    ?`<h2>Records</h2>`+l.records.map(r=>{const d=r.date&&!isNaN(new Date(r.date))?new Date(r.date).toLocaleDateString("en-US",{timeZone:"UTC"}):"";const sub=[d,r.percent&&r.percent<100?r.percent+"%":"",r.hz?r.hz+" Hz":""].filter(Boolean).join(" · ");return `<div class="rrow"><span class="rflag">${flag(r.user)}</span><div class="rinfo"><b>${esc(r.user)}</b>${sub?`<small>${esc(sub)}</small>`:""}</div>${/^https?:\/\//i.test(r.link||"")?`<a class="ryt" href="${esc(r.link)}" target="_blank" rel="noopener" aria-label="Watch the video"><svg viewBox="0 0 48 34" aria-hidden="true"><rect width="48" height="34" rx="9"/><path d="M19 9l14 8-14 8z"/></svg></a>`:""}</div>`}).join("")
+    ?`<h2>Records</h2>`+l.records.map(r=>{const d=r.date&&!isNaN(new Date(r.date))?new Date(r.date).toLocaleDateString("en-US",{timeZone:"UTC"}):"";const sub=[d,r.percent&&r.percent<100?r.percent+"%":"",r.hz?r.hz+" Hz":""].filter(Boolean).join(" · ");return `<div class="rrow"><span class="rflag">${flag(r.user)}</span><div class="rinfo"><b><a class="plink" href="#player/${encodeURIComponent(r.user)}">${esc(r.user)}</a></b>${sub?`<small>${esc(sub)}</small>`:""}</div>${/^https?:\/\//i.test(r.link||"")?`<a class="ryt" href="${esc(r.link)}" target="_blank" rel="noopener" aria-label="Watch the video"><svg viewBox="0 0 48 34" aria-hidden="true"><rect width="48" height="34" rx="9"/><path d="M19 9l14 8-14 8z"/></svg></a>`:""}</div>`}).join("")
     :`<h2>No records</h2><p class="empty">Be the first to submit one.</p>`;
 }
 function renderLB(){
    const t={};
   const add=(u,p)=>{if(!u)return;(t[u]??={pts:0,n:0});t[u].pts+=p;t[u].n++;};
   LEVELS.forEach((l,i)=>{const p=points(i+1);
-    add(l.verifier,p);
+    add(l.verifier,Number.isFinite(l.verifierPoints)?l.verifierPoints:p);
     l.records.filter(r=>(r.percent??100)>=100).forEach(r=>add(r.user,Number.isFinite(r.points)?r.points:p));});
   const rows=Object.entries(t).sort((a,b)=>b[1].pts-a[1].pts);
-  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th></th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td class="fl">${flag(u)}</td><td>${esc(u)}</td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
+  $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th></th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td class="fl">${flag(u)}</td><td><a class="plink" href="#player/${encodeURIComponent(u)}">${esc(u)}</a></td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
 }
 function route(){
-  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules"].includes(v)?v:"list";
+  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules"].includes(v)?v:(v==="profile"||v.startsWith("player/"))?"profile":"list";
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+id));
   document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===id));
+  if(id==="profile")renderProfile();
 }
 const RKEY="tel-roulette";
 let RS=null,rView="menu";
@@ -338,197 +401,140 @@ $("#rows").addEventListener("click",e=>{const b=e.target.closest(".row");if(!b)r
 $("#q").addEventListener("input",renderRows);
 $("#theme").addEventListener("click",()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"});
 addEventListener("hashchange",route);
-route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette()});
- /* ===== Player profile =====
-   Paste this at the END of the main script block in index.html, after the last line of code.
-   It adds a "Profile" button at the top right and a profile panel,
-   built from the same LEVELS array that the list already uses. */
-(() => {
-  const VERIFIER_GETS_CREDIT = true; // true: verifying a level counts as beating it (points + beaten list)
-  const STORE_KEY = "tel_profile_name";
+route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette();renderProfile()});
+/* ===== LOGIN BUTTON + PROFILE PAGE ===== */
+const VERIFIER_GETS_CREDIT = true; // true: verifying a level counts as beating it (points + Completed tab)
+const pkey = (s) => String(s ?? "").trim().toLowerCase();
+const avatarUrl = (u) =>
+  u.avatar
+    ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`
+    : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(u.id || 0) >> 22n) % 6n)}.png`;
 
-  // ---------- helpers (falls back if the site's own helpers are missing) ----------
-  const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const key = (s) => String(s ?? "").trim().toLowerCase();
-  const pts = (r) => (typeof points === "function" ? points(r) : Math.max(1, Math.round(500 * Math.pow(0.96, r - 1))));
-  const icon = (d) => (typeof iconTag === "function" ? iconTag(d) : "");
-  const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "")) ? u : "");
-  const getLevels = () => (typeof LEVELS !== "undefined" && Array.isArray(LEVELS) ? LEVELS : []);
-  const store = {
-    get: () => { try { return localStorage.getItem(STORE_KEY) || ""; } catch { return ""; } },
-    set: (v) => { try { localStorage.setItem(STORE_KEY, v); } catch {} },
+function startLogin() {
+  const state = Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+  sessionStorage.setItem("tel-oauth-state", state);
+  location.href = "https://discord.com/oauth2/authorize?" + new URLSearchParams({
+    client_id: DISCORD_CLIENT_ID, response_type: "token", redirect_uri: REDIRECT_URI, scope: "identify", state,
+  });
+}
+function logout() {
+  try { localStorage.removeItem(AUTH_KEY); } catch {}
+  ME = null;
+  updateAccountUi();
+  renderProfile();
+}
+function updateAccountUi() {
+  const b = $("#acct");
+  if (!b) return;
+  b.classList.toggle("has-av", !!ME);
+  b.innerHTML = ME ? `<img class="av" src="${esc(avatarUrl(ME))}" alt=""><span>${esc(ME.name)}</span>` : "Login";
+  b.title = ME ? "Your profile" : "Login with Discord";
+}
+
+// Stats of every player, built from the levels already loaded
+function buildPlayers() {
+  const players = new Map();
+  const get = (name) => {
+    const k = pkey(name);
+    if (!k) return null;
+    if (!players.has(k)) players.set(k, { name: String(name).trim(), beaten: [], verified: [], created: [], points: 0 });
+    return players.get(k);
   };
-
-  // ---------- stats ----------
-  function buildPlayers() {
-    const players = new Map();
-    const get = (name) => {
-      const k = key(name);
-      if (!k) return null;
-      if (!players.has(k)) players.set(k, { name: String(name).trim(), beaten: [], verified: [], created: [], progress: [], points: 0 });
-      return players.get(k);
-    };
-
-    getLevels().forEach((l, i) => {
-      const rank = i + 1;
-      const value = pts(rank);
-      const need = Number(l.percentToQualify) || 100;
-
-      // best record per player on this level
-      const best = new Map();
-      (l.records || l.recs || []).forEach((r) => {
-        const name = r.user ?? r.player ?? r.name;
-        const pct = Number(r.percent ?? r.progress ?? 0);
-        const k = key(name);
-        if (k && (!best.has(k) || pct > best.get(k).pct)) best.set(k, { name, pct, link: r.link, points: r.points });
-      });
-      best.forEach((r) => {
-        const p = get(r.name);
-        if (r.pct >= need) p.beaten.push({ l, rank, value: Number.isFinite(r.points) ? r.points : value, link: r.link });
-        else p.progress.push({ l, rank, pct: r.pct, link: r.link });
-      });
-
-      String(l.verifier || "").split(",").forEach((v) => {
-        const p = get(v);
-        if (!p) return;
-        p.verified.push({ l, rank });
-        if (VERIFIER_GETS_CREDIT && !p.beaten.some((b) => b.l === l)) p.beaten.push({ l, rank, value, link: l.vurl, verified: true });
-      });
-
-      (l.creators || []).forEach((c) => {
-        const p = get(c);
-        if (p) p.created.push({ l, rank });
-      });
+  LEVELS.forEach((l, i) => {
+    const rank = i + 1;
+    const value = points(rank);
+    const need = Number(l.percentToQualify) || 100;
+    const best = new Map();
+    (l.records || []).forEach((r) => {
+      const k = pkey(r.user);
+      const pct = Number(r.percent ?? 0);
+      if (k && (!best.has(k) || pct > best.get(k).pct)) best.set(k, { name: r.user, pct, link: r.link, points: r.points });
     });
-
-    players.forEach((p) => {
-      p.points = p.beaten.reduce((sum, b) => sum + b.value, 0);
-      [p.beaten, p.verified, p.created, p.progress].forEach((list) => list.sort((a, b) => a.rank - b.rank));
+    best.forEach((r) => {
+      if (r.pct >= need) get(r.name).beaten.push({ l, rank, value: Number.isFinite(r.points) ? r.points : value, link: r.link });
     });
-    return players;
+    String(l.verifier || "").split(",").forEach((v) => {
+      const p = get(v);
+      if (!p) return;
+      const vp = Number.isFinite(l.verifierPoints) ? l.verifierPoints : value;
+      p.verified.push({ l, rank });
+      if (VERIFIER_GETS_CREDIT && !p.beaten.some((b) => b.l === l)) p.beaten.push({ l, rank, value: vp, link: l.vurl, verified: true });
+    });
+    (l.creators || []).forEach((c) => { const p = get(c); if (p) p.created.push({ l, rank }); });
+  });
+  players.forEach((p) => {
+    p.points = p.beaten.reduce((s, b) => s + b.value, 0);
+    [p.beaten, p.verified, p.created].forEach((list) => list.sort((a, b) => a.rank - b.rank));
+  });
+  return players;
+}
+
+let PTAB = "completed";
+function renderProfile() {
+  const el = $("#profile");
+  if (!el || !$("#v-profile").classList.contains("on")) return;
+  const msg = (html) => { el.innerHTML = `<div class="pp-msg">${html}</div>`; };
+  const v = location.hash.slice(1);
+  let name = "", isOwn = false;
+
+  if (v.startsWith("player/")) {
+    try { name = decodeURIComponent(v.slice(7)); } catch { name = ""; }
+    isOwn = !!(ME && ACCOUNTS[ME.id] && pkey(ACCOUNTS[ME.id]) === pkey(name));
+  } else {
+    if (!ME) return msg(`<h2>Your profile</h2><p>Login with Discord to see your profile.</p><button class="btn" id="pp-login" type="button">Login with Discord</button>`);
+    name = ACCOUNTS[ME.id] || "";
+    if (!name) return msg(`<h2>${esc(ME.name)}</h2><p>Your Discord account is not linked to a player yet.<br>Ask a staff member to link it with the /link command, then refresh this page.</p><button class="btn alt" id="pp-logout" type="button">Logout</button>`);
+    isOwn = true;
   }
+  if (!LEVELS.length) return msg("Loading...");
 
-  // ---------- profile content ----------
-  function profileHtml(name) {
-    if (!getLevels().length) return `<p class="pf-empty">Levels are still loading. Try again in a moment.</p>`;
-    const players = buildPlayers();
-    const p = players.get(key(name));
-    if (!p) return `<p class="pf-empty">No records, verifications or levels found for "${h(name)}". Check the spelling.</p>`;
+  const players = buildPlayers();
+  const p = players.get(pkey(name));
+  if (!p) return msg(`<h2>${esc(name)}</h2><p>No records, verifications or levels found for this player.</p>`);
 
-    const ranked = [...players.values()].filter((x) => x.points > 0).sort((a, b) => b.points - a.points);
-    const pos = ranked.indexOf(p) + 1;
-    const hardest = p.beaten[0];
-    const stat = (v, label) => `<div class="pf-stat"><b>${v}</b><span>${label}</span></div>`;
-    const link = (u) => (safeUrl(u) ? `<a href="${h(u)}" target="_blank" rel="noopener noreferrer">Video</a>` : "");
-    const row = (x, meta) =>
-      `<li><span class="pf-rank">#${x.rank}</span>${icon(x.l.difficulty)}<span class="pf-lname">${h(x.l.name)}</span><span class="pf-meta">${meta}</span></li>`;
-    const section = (title, items, meta) =>
-      items.length ? `<h3>${title} (${items.length})</h3><ul class="pf-list">${items.map((x) => row(x, meta(x))).join("")}</ul>` : "";
+  const ranked = [...players.values()].filter((x) => x.points > 0).sort((a, b) => b.points - a.points);
+  const pos = ranked.indexOf(p) + 1;
+  const hardest = p.beaten[0];
+  const tabs = [["completed", "Completed", p.beaten], ["verified", "Verified", p.verified], ["created", "Created", p.created]];
+  const list = (tabs.find((t) => t[0] === PTAB) || tabs[0])[2];
+  const row = (x) =>
+    `<button class="pp-row" type="button" data-i="${x.rank - 1}"><span class="rank">#${x.rank}</span>${iconTag(x.l.difficulty)}<span class="nm">${esc(x.l.name)}</span><small>${PTAB === "completed" ? `${x.value} pts${x.verified ? " · verified" : ""}` : ""}</small></button>`;
+  const stat = (val, label) => `<div class="pp-stat"><b>${val}</b><span>${label}</span></div>`;
+  const avatar = isOwn
+    ? `<img class="pp-av" src="${esc(avatarUrl(ME))}" alt="">`
+    : `<div class="pp-av">${esc(([...p.name][0] || "?").toUpperCase())}</div>`;
 
-    return `
-      <h3 class="pf-name">${typeof flag === "function" ? flag(p.name) : ""}${h(p.name)}</h3>
-      <div class="pf-stats">
+  el.innerHTML = `<div class="pp-grid">
+    <aside class="pp-side">
+      ${avatar}
+      <h1 class="pp-name">${flag(p.name)}${esc(p.name)}</h1>
+      <div class="pp-sub">${isOwn ? `Logged in as ${esc(ME.name)}` : ""}</div>
+      <div class="pp-stats">
         ${stat(p.points, "Points")}
-        ${stat(pos ? "#" + pos : "-", `Rank of ${ranked.length} players`)}
-        ${stat(p.beaten.length, "Levels beaten")}
-        ${stat(p.verified.length, "Levels verified")}
-        ${stat(p.created.length, "Levels created")}
-        ${stat(hardest ? h(hardest.l.name) : "-", hardest ? `Hardest level (#${hardest.rank})` : "Hardest level")}
+        ${stat(pos ? "#" + pos : "-", `Rank of ${ranked.length}`)}
+        ${stat(p.beaten.length, "Completed")}
+        ${stat(p.verified.length, "Verified")}
+        ${stat(p.created.length, "Created")}
+        ${stat(hardest ? esc(hardest.l.name) : "-", "Hardest level")}
       </div>
-      ${section("Levels beaten", p.beaten, (b) => `${b.value} pts ${b.verified ? "(verified)" : ""} ${link(b.link)}`)}
-      ${section("Levels verified", p.verified, () => "")}
-      ${section("Levels created", p.created, () => "")}
-      ${section("Progress", p.progress.filter((x) => !p.beaten.some((b) => b.l === x.l)), (x) => `${x.pct}% ${link(x.link)}`)}`;
-  }
-
-  // ---------- UI ----------
-  const css = `
-  #pf-open{position:fixed;top:17px;right:190px;z-index:900;;padding:8px 14px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#1b1c25;color:#fff;font:inherit;cursor:pointer}
-  #pf-open:hover{background:#262836}
-  #pf-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
-  #pf-overlay[hidden]{display:none}
-  .pf-panel{position:relative;width:min(720px,100%);background:#15161d;color:#eee;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:22px}
-  .pf-panel h2{margin:0 0 14px;font-size:1.3rem}
-  .pf-panel h3{margin:18px 0 8px;font-size:1rem}
-  .pf-panel h3.pf-name{margin:4px 0 12px;font-size:1.25rem}
-  .pf-close{position:absolute;top:10px;right:12px;background:none;border:0;color:inherit;font-size:1.6rem;line-height:1;cursor:pointer}
-  .pf-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-  .pf-form input{flex:1 1 200px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#0e0f14;color:inherit;font:inherit}
-  .pf-form button{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#262836;color:inherit;font:inherit;cursor:pointer}
-  .pf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px}
-  .pf-stat{padding:10px 12px;border-left:3px solid #8a4dff;background:rgba(255,255,255,.04)}
-  .pf-stat b{display:block;font-size:1.3rem;overflow-wrap:anywhere}
-  .pf-stat span{font-size:.85rem;opacity:.7}
-  .pf-list{list-style:none;margin:0;padding:0}
-  .pf-list li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
-  .pf-list .dif{max-height:24px;width:auto}
-  .pf-rank{min-width:2.6em;opacity:.7}
-  .pf-lname{flex:1}
-  .pf-meta{opacity:.85;font-size:.9rem;white-space:nowrap}
-  .pf-meta a{color:#b894ff;margin-left:8px}
-  .pf-empty{opacity:.8}`;
-
-  const init = () => {
-    const style = document.createElement("style");
-    style.textContent = css;
-    document.head.appendChild(style);
-
-    const btn = document.createElement("button");
-    btn.id = "pf-open";
-    btn.type = "button";
-    btn.textContent = "Profile";
-
-    const overlay = document.createElement("div");
-    overlay.id = "pf-overlay";
-    overlay.hidden = true;
-    overlay.innerHTML = `
-      <div class="pf-panel" role="dialog" aria-modal="true" aria-label="Player profile">
-        <button class="pf-close" type="button" aria-label="Close">&times;</button>
-        <h2>Player profile</h2>
-        <form class="pf-form">
-          <input id="pf-name" list="pf-names" placeholder="Player name" autocomplete="off">
-          <datalist id="pf-names"></datalist>
-          <button type="submit">View</button>
-          <button type="button" id="pf-save">Save as me</button>
-        </form>
-        <div id="pf-body"></div>
-      </div>`;
-
-    const input = overlay.querySelector("#pf-name");
-    const body = overlay.querySelector("#pf-body");
-    const show = (name) => {
-      body.innerHTML = name.trim()
-        ? profileHtml(name)
-        : `<p class="pf-empty">Type your player name exactly as it appears in the records, then press View. "Save as me" opens your profile automatically next time.</p>`;
-    };
-    const open = () => {
-      const names = [...buildPlayers().values()].map((p) => p.name).sort((a, b) => a.localeCompare(b));
-      overlay.querySelector("#pf-names").innerHTML = names.map((n) => `<option value="${h(n)}">`).join("");
-      overlay.hidden = false;
-      input.value = store.get();
-      show(input.value);
-      input.focus();
-    };
-    const close = () => { overlay.hidden = true; btn.focus(); };
-
-    btn.addEventListener("click", open);
-    overlay.querySelector(".pf-close").addEventListener("click", close);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) close(); });
-    overlay.querySelector(".pf-form").addEventListener("submit", (e) => { e.preventDefault(); show(input.value); });
-    overlay.querySelector("#pf-save").addEventListener("click", () => {
-      if (!input.value.trim()) return;
-      store.set(input.value.trim());
-      show(input.value);
-    });
-
-    document.body.append(btn, overlay);
-  };
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
-})();
-
+      ${isOwn ? `<button class="btn alt" id="pp-logout" type="button">Logout</button>` : ""}
+    </aside>
+    <section class="pp-main">
+      <div class="pp-tabs">${tabs.map((t) => `<button type="button" data-tab="${t[0]}" class="${t[0] === PTAB ? "on" : ""}">${t[1]} (${t[2].length})</button>`).join("")}</div>
+      ${list.length ? list.map(row).join("") : `<p class="empty">Nothing here yet.</p>`}
+    </section>
+  </div>`;
+}
+$("#profile").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tab) { PTAB = b.dataset.tab; renderProfile(); }
+  else if (b.dataset.i !== undefined) { sel = +b.dataset.i; location.hash = "#list"; renderRows(); renderDetail(); }
+  else if (b.id === "pp-login") startLogin();
+  else if (b.id === "pp-logout") logout();
+});
+$("#acct").addEventListener("click", () => { if (ME) location.hash = "#profile"; else startLogin(); });
+updateAccountUi();
 </script>
 </body>
 </html>
