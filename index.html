@@ -612,6 +612,8 @@ $("#sub").addEventListener("change", (e) => {
   if (!e.target || e.target.name !== "type") return;
   const label = $("#sf-link-label");
   if (label) label.textContent = e.target.value === "verification" ? "Verification link" : "Completion link";
+  const lv = e.target.form && e.target.form.elements.level;
+  if (lv) lv.placeholder = e.target.value === "verification" ? "Level name (can be a new level)" : "Search a level";
 });
 $("#sub").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -620,8 +622,13 @@ $("#sub").addEventListener("submit", async (e) => {
   const msg = $("#sf-msg"), go = f.querySelector(".sf-go");
   const v = (n) => ((f.elements[n] && f.elements[n].value) || "").trim();
   const isUrl = (x) => /^https?:\/\/\S+$/i.test(x);
-  const level = LEVELS.find((l) => l.name.toLowerCase() === v("level").toLowerCase());
-  if (!level) { msg.textContent = "Pick a level from the list."; return; }
+  const isVerification = v("type") === "verification";
+  const listed = LEVELS.find((l) => l.name.toLowerCase() === v("level").toLowerCase());
+  const levelName = listed ? listed.name : isVerification ? v("level").slice(0, 100) : "";
+  if (!levelName) {
+    msg.textContent = isVerification ? "Enter the level name." : "Pick a level from the list. (A level that is not on the list yet? Choose Verification as the type.)";
+    return;
+  }
   if (!isUrl(v("link"))) { msg.textContent = "The completion link must be a full link (starting with https://)."; return; }
   if (!v("device")) { msg.textContent = "Select your device."; return; }
   if (v("raw") && !isUrl(v("raw"))) { msg.textContent = "The raw footage link must be a full link (starting with https://)."; return; }
@@ -629,11 +636,11 @@ $("#sub").addEventListener("submit", async (e) => {
   go.disabled = true;
   msg.textContent = "Sending...";
   try {
-    await api("/submit", { type: v("type") === "verification" ? "verification" : "completion", level: level.name, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
-    const wasVerification = v("type") === "verification";
+    await api("/submit", { type: isVerification ? "verification" : "completion", level: levelName, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
     f.reset();
     $("#sf-link-label").textContent = "Completion link";
-    msg.textContent = wasVerification ? "Submitted! Staff will review your verification soon." : "Submitted! Staff will review your record soon.";
+    if (f.elements.level) f.elements.level.placeholder = "Search a level";
+    msg.textContent = isVerification ? "Submitted! Staff will review your verification soon." : "Submitted! Staff will review your record soon.";
   } catch (err) {
     msg.textContent = err.message;
   }
