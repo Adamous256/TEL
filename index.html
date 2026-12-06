@@ -241,7 +241,7 @@ const AUTH_KEY = "tel-discord-user";
 let ME = null;      // { id, name, avatar, until } once logged in
 let ACCOUNTS = {};  // discord id -> player name, loaded from accounts.json
 // Address of the Cloudflare Worker (see worker.js). Paste it between the quotes once it is online.
-const API_URL = "https://tel-api.admous256-2011.workers.dev/";
+const API_URL = "PASTE_YOUR_WORKER_URL_HERE";
 // Used only while API_URL is not set up yet
 const OLD_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScPp6rMxPlLm3uTx0dNmcqfecFL34YupZEXIr5eUyl0xDLtRA/viewform?usp=publish-editor";
 try {
@@ -594,9 +594,10 @@ function renderSubmit() {
   if (!LEVELS.length) return wrap(`<p class="sf-note">Loading...</p>`);
   const linked = ACCOUNTS[ME.id];
   wrap(`<form id="sf" class="sf" novalidate>
+      <label>Type <span class="req">*</span><select name="type"><option value="completion">Completion</option><option value="verification">Verification</option></select></label>
       <label>Level <span class="req">*</span><input name="level" list="sf-levels" placeholder="Search a level" autocomplete="off"></label>
       <datalist id="sf-levels">${LEVELS.map((l) => `<option value="${esc(l.name)}">`).join("")}</datalist>
-      <label>Completion link <span class="req">*</span><input name="link" type="url" placeholder="Video link to your completion"></label>
+      <label><span id="sf-link-label">Completion link</span> <span class="req">*</span><input name="link" type="url" placeholder="Video link to your completion"></label>
       <label>Device <span class="req">*</span><select name="device"><option value="">Select a device</option><option>PC</option><option>Mobile</option></select></label>
       <label>Hz<input name="hz" type="number" min="1" max="1000" placeholder="Click rate (Hz), if known"></label>
       <label>Raw footage<input name="raw" type="url" placeholder="Link to your raw footage"></label>
@@ -607,6 +608,11 @@ function renderSubmit() {
     <p class="sf-msg" id="sf-msg" aria-live="polite"></p>`);
 }
 $("#sub").addEventListener("click", (e) => { if (e.target.id === "sf-login") startLogin(); });
+$("#sub").addEventListener("change", (e) => {
+  if (!e.target || e.target.name !== "type") return;
+  const label = $("#sf-link-label");
+  if (label) label.textContent = e.target.value === "verification" ? "Verification link" : "Completion link";
+});
 $("#sub").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
@@ -623,9 +629,11 @@ $("#sub").addEventListener("submit", async (e) => {
   go.disabled = true;
   msg.textContent = "Sending...";
   try {
-    await api("/submit", { level: level.name, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
+    await api("/submit", { type: v("type") === "verification" ? "verification" : "completion", level: level.name, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
+    const wasVerification = v("type") === "verification";
     f.reset();
-    msg.textContent = "Submitted! Staff will review your record soon.";
+    $("#sf-link-label").textContent = "Completion link";
+    msg.textContent = wasVerification ? "Submitted! Staff will review your verification soon." : "Submitted! Staff will review your record soon.";
   } catch (err) {
     msg.textContent = err.message;
   }
