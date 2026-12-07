@@ -10,5 +10,14 @@
     "verification": "https://youtu.be/zTAIzpoArcI",
     "percentToQualify": 100,
     "password": "-",
-    "records": []
+    "records": [
+        {
+            "user": "Adamous256",
+            "link": "https://youtu.be/vN481scmuOQ",
+            "percent": 100,
+            "hz": 240,
+            "points": 306,
+            "date": "2026-12-07"
+        }
+    ]
 }
