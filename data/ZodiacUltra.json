@@ -10,5 +10,14 @@
     "verification": "https://youtu.be/Gqy5MZq2Ag0",
     "percentToQualify": 100,
     "password": "-",
-    "records": []
+    "records": [
+        {
+            "user": "Luddelina",
+            "link": "https://youtu.be/iEw-ovsp1y0",
+            "percent": 100,
+            "hz": 480,
+            "points": 260,
+            "date": "2026-12-07"
+        }
+    ]
 }
