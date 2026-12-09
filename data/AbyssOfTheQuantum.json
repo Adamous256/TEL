@@ -9,7 +9,16 @@
     "verification": "",
     "percentToQualify": 100,
     "password": "1234",
-    "records": [],
+    "records": [
+        {
+            "user": "Adamous256",
+            "link": "https://youtu.be/_S7gQoTkG8I",
+            "percent": 100,
+            "hz": 240,
+            "points": 294,
+            "date": "2026-12-09"
+        }
+    ],
     "difficulty": "Hard Demon",
     "tags": [
         "Bad Gameplay",
