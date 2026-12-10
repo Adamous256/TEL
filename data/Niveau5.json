@@ -16,6 +16,14 @@
             "percent": 100,
             "hz": 240,
             "points": 425
+        },
+        {
+            "user": "WokkeyGMD",
+            "link": "https://youtu.be/DwvT9xi0SGo",
+            "percent": 100,
+            "hz": 60,
+            "points": 425,
+            "date": "2026-12-10"
         }
     ],
     "difficulty": "Insane Demon",
