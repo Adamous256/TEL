@@ -10,5 +10,14 @@
     "verification": "https://youtu.be/O9o00VFQqKw",
     "percentToQualify": 100,
     "password": "-",
-    "records": []
+    "records": [
+        {
+            "user": "Recognition",
+            "link": "https://youtu.be/tCyq1QGu10U",
+            "percent": 100,
+            "hz": 144,
+            "points": 442,
+            "date": "2026-12-10"
+        }
+    ]
 }
