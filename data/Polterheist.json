@@ -23,6 +23,14 @@
             "percent": 100,
             "hz": 60,
             "points": 23
+        },
+        {
+            "user": "Arrow",
+            "link": "-",
+            "percent": 100,
+            "hz": 240,
+            "points": 14,
+            "date": "2026-12-11"
         }
     ],
     "difficulty": "Easy Demon",
