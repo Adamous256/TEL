@@ -9,6 +9,15 @@
     "verification": "",
     "percentToQualify": 100,
     "password": "",
-    "records": [],
+    "records": [
+        {
+            "user": "Arrow",
+            "link": "-",
+            "percent": 100,
+            "hz": 240,
+            "points": 40,
+            "date": "2026-12-11"
+        }
+    ],
     "difficulty": "Easy Demon"
 }
