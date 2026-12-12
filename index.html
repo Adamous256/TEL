@@ -596,6 +596,7 @@ function renderSubmit() {
   wrap(`<form id="sf" class="sf" novalidate>
       <label>Type <span class="req">*</span><select name="type"><option value="completion">Completion</option><option value="verification">Verification</option></select></label>
       <label>Level <span class="req">*</span><input name="level" list="sf-levels" placeholder="Search a level" autocomplete="off"></label>
+      <label>Level ID<input name="levelId" inputmode="numeric" maxlength="12" placeholder="Optional (needed for a new level)" autocomplete="off"></label>
       <datalist id="sf-levels">${LEVELS.map((l) => `<option value="${esc(l.name)}">`).join("")}</datalist>
       <label><span id="sf-link-label">Completion link</span> <span class="req">*</span><input name="link" type="url" placeholder="Video link to your completion"></label>
       <label>Device <span class="req">*</span><select name="device"><option value="">Select a device</option><option>PC</option><option>Mobile</option></select></label>
@@ -629,6 +630,9 @@ $("#sub").addEventListener("submit", async (e) => {
     msg.textContent = isVerification ? "Enter the level name." : "Pick a level from the list. (A level that is not on the list yet? Choose Verification as the type.)";
     return;
   }
+  const levelId = v("levelId");
+  if (levelId && !/^\d{1,12}$/.test(levelId)) { msg.textContent = "The level ID must be numbers only."; return; }
+  if (isVerification && !listed && !levelId) { msg.textContent = "Enter the level ID (needed to add a new level)."; return; }
   if (!isUrl(v("link"))) { msg.textContent = "The completion link must be a full link (starting with https://)."; return; }
   if (!v("device")) { msg.textContent = "Select your device."; return; }
   if (v("raw") && !isUrl(v("raw"))) { msg.textContent = "The raw footage link must be a full link (starting with https://)."; return; }
@@ -636,7 +640,7 @@ $("#sub").addEventListener("submit", async (e) => {
   go.disabled = true;
   msg.textContent = "Sending...";
   try {
-    await api("/submit", { type: isVerification ? "verification" : "completion", level: levelName, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
+    await api("/submit", { type: isVerification ? "verification" : "completion", level: levelName, levelId, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
     f.reset();
     $("#sf-link-label").textContent = "Completion link";
     if (f.elements.level) f.elements.level.placeholder = "Search a level";
