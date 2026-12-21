@@ -17,6 +17,14 @@
             "hz": 240,
             "points": 40,
             "date": "2026-12-11"
+        },
+        {
+            "user": "Recognition",
+            "link": "https://youtu.be/PL8NdtgVlOo",
+            "percent": 100,
+            "hz": 144,
+            "points": 30,
+            "date": "2026-12-21"
         }
     ],
     "difficulty": "Easy Demon"
