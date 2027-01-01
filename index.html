@@ -145,6 +145,32 @@ th{color:var(--accent);font-weight:500;font-size:14px}
 .pp-req{display:flex;gap:8px;justify-content:center;margin:14px 0}
 .pp-req input{padding:10px 14px;border-radius:10px;border:0;background:var(--row);color:var(--text);font:inherit}
 @media(max-width:700px){.sf{grid-template-columns:1fr}}
+.pp-hist-title{font-size:20px;margin:6px 0 12px}
+.pp-hist{text-align:left;margin-top:26px}
+.pp-hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--row);border-radius:6px;padding:10px 14px;margin-bottom:6px}
+.pp-hmain{display:flex;align-items:center;gap:12px;min-width:0}
+.pp-hmain b{display:block;overflow:hidden;text-overflow:ellipsis}
+.pp-hmain small{display:block;color:var(--dim)}
+.pp-hreason{margin-top:2px}
+.pp-pill{flex:none;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700}
+.st-pending{background:rgba(255,200,87,.15);color:var(--gold)}
+.st-accepted{background:rgba(46,204,113,.15);color:#4cd98a}
+.st-rejected{background:rgba(231,76,60,.15);color:#f0776b}
+.ill-wrap{max-width:980px;margin:0 auto}
+.ill-title{justify-content:center;border:0;text-align:center}
+.ill-sub{text-align:center;color:var(--dim);margin:-6px 0 16px}
+.ill-q{display:block;width:100%;max-width:420px;margin:0 auto 16px;padding:11px 14px;border-radius:10px;border:0;background:var(--row);color:var(--text);font:inherit}
+.ill-row{display:grid;grid-template-columns:60px 1fr auto;gap:14px;align-items:center;background:var(--row);border-radius:8px;padding:12px 16px;margin-bottom:8px}
+.ill-rank{font-size:22px;font-weight:700;text-align:center}
+.ill-name{font-weight:700;font-size:18px}
+.ill-meta{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;color:var(--dim);font-size:14px}
+.ill-tel{background:none;border:0;padding:0;color:var(--accent);font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ill-tel:hover{text-decoration:underline}
+.ill-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.ill-diff{padding:4px 12px;border-radius:999px;background:rgba(255,200,87,.15);color:var(--gold);font-weight:700;font-size:13px;text-align:center}
+.ill-btns{display:flex;gap:8px}
+.ill-btns .btn{padding:7px 12px;font-size:13px}
+@media(max-width:700px){.ill-row{grid-template-columns:44px 1fr}.ill-side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}}
 </style>
 </head>
 <body>
@@ -153,6 +179,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
   <nav>
     <a href="#list" data-v="list">Demon list</a>
     <a href="#leaderboard" data-v="leaderboard">Leaderboard</a>
+    <a href="#ill" data-v="ill">ILL</a>
     <a href="#roulette" data-v="roulette">Roulette</a>
     <a href="#rules" data-v="rules">Rules</a>
     <a href="#submit" data-v="submit">Submit a record</a>
@@ -174,6 +201,7 @@ th{color:var(--accent);font-weight:500;font-size:14px}
     <div class="card" id="recs"></div>
   </section>
   <section class="view" id="v-submit"><div class="card pp" id="sub"></div></section>
+  <section class="view" id="v-ill"><div class="card pp" id="ill"></div></section>
   <section class="view" id="v-profile"><div class="card pp" id="profile"></div></section>
   <section class="view" id="v-leaderboard"><div class="page card" id="lb"></div></section>
   <section class="view" id="v-roulette"><div class="page card">
@@ -276,11 +304,13 @@ const DATA_PATH = "data";        // folder with _list.json and one .json per lev
 const SAMPLE=[{id:100000001,name:"Sample Level",difficulty:"Medium Demon",creators:["Creator"],verifier:"Player",video:"dQw4w9WgXcQ",password:"",song:"",description:"Shown only when data/ cannot be loaded (for example when the file is opened without a web server).",tags:[],records:[]}];
 let LEVELS=[];
 let PLAYERS={};
+let ILL=[];
 const ytId=u=>{u=String(u||"").trim();if(/^[\w-]{11}$/.test(u))return u;const m=u.match(/(?:[?&]v=|youtu\.be\/|\/(?:embed|shorts|live|v)\/)([\w-]{11})/);return m?m[1]:""};
 const norm=d=>({id:d.id??"",name:d.name||"Unnamed",difficulty:d.difficulty||"",creators:d.creators?.length?d.creators:(d.author?[d.author]:[]),verifier:d.verifier||"",video:ytId(d.video)||ytId(d.verification),vurl:d.verification||"",password:d.password||"",song:d.song||"",description:d.description||"",tags:d.tags||[],records:d.records||[],verifierPoints:d.verifierPoints});
 async function loadData(){
   try{PLAYERS=Object.fromEntries(Object.entries(await (await fetch("players.json",{cache:"no-cache"})).json()).map(([k,v])=>[k.toLowerCase(),String(v).toLowerCase()]))}catch{}
   try{ACCOUNTS=await (await fetch("accounts.json",{cache:"no-cache"})).json()}catch{}
+  try{const j=await (await fetch("ill.json",{cache:"no-cache"})).json();ILL=Array.isArray(j)?j.filter(x=>x&&x.name):[]}catch{}
   try{
     const list=await (await fetch(`${DATA_PATH}/_list.json`,{cache:"no-cache"})).json();
     const all=await Promise.all(list.map(async n=>{try{const r=await fetch(`${DATA_PATH}/${encodeURIComponent(n)}.json`,{cache:"no-cache"});return r.ok?norm(await r.json()):null}catch{return null}}));
@@ -329,11 +359,12 @@ function renderLB(){
   $("#lb").innerHTML=`<h1>Leaderboard</h1><table><tr><th>#</th><th></th><th>Player</th><th>Completions</th><th>Points</th></tr>${rows.map(([u,v],i)=>`<tr><td>${i+1}</td><td class="fl">${flag(u)}</td><td><a class="plink" href="#player/${encodeURIComponent(u)}">${esc(u)}</a></td><td>${v.n}</td><td>${v.pts}</td></tr>`).join("")}</table>`;
 }
 function route(){
-  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules","submit"].includes(v)?v:(v==="profile"||v.startsWith("player/"))?"profile":"list";
+  const v=location.hash.slice(1)||"list"; const id=["list","leaderboard","roulette","rules","submit","ill"].includes(v)?v:(v==="profile"||v.startsWith("player/"))?"profile":"list";
   document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+id));
   document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===id));
   if(id==="profile")renderProfile();
   if(id==="submit")renderSubmit();
+  if(id==="ill")renderIll();
 }
 const RKEY="tel-roulette";
 let RS=null,rView="menu";
@@ -490,6 +521,30 @@ function buildPlayers() {
 }
 
 let PTAB = "completed";
+let MYSUBS = null;       // my submissions, loaded from the Worker
+let MYSUBS_STATE = "";   // "", "loading", "error:<message>"
+function loadSubs() {
+  if (MYSUBS_STATE === "loading" || !ME || !ME.token || !apiReady()) return;
+  MYSUBS_STATE = "loading";
+  api("/my-submissions", {})
+    .then((r) => { MYSUBS = Array.isArray(r.submissions) ? r.submissions : []; MYSUBS_STATE = ""; })
+    .catch((e) => { MYSUBS_STATE = "error:" + e.message; })
+    .then(() => renderProfile());
+}
+const SUB_LABEL = { pending: "Pending", accepted: "Accepted", rejected: "Refused" };
+function historyHtml() {
+  const head = `<h2 class="pp-hist-title">Record submissions history</h2>`;
+  if (!ME || !ME.token) return head + `<p class="empty">Log out and log in again to see your submissions.</p>`;
+  if (MYSUBS_STATE === "loading" || (MYSUBS === null && !MYSUBS_STATE)) { if (!MYSUBS_STATE) loadSubs(); return head + `<p class="empty">Loading...</p>`; }
+  if (MYSUBS_STATE.startsWith("error:")) return head + `<p class="empty">${esc(MYSUBS_STATE.slice(6) || "Could not load your submissions.")}</p><button class="btn alt" id="pp-hist-retry" type="button">Try again</button>`;
+  if (!MYSUBS.length) return head + `<p class="empty">You have not submitted anything yet.</p>`;
+  return head + MYSUBS.map((x) => {
+    const status = SUB_LABEL[x.status] ? x.status : "pending";
+    const lvl = LEVELS.find((l) => l.name.toLowerCase() === String(x.level || "").toLowerCase());
+    const date = x.createdAt ? new Date(x.createdAt).toLocaleDateString("en-US") : "";
+    return `<div class="pp-hrow"><div class="pp-hmain">${lvl ? iconTag(lvl.difficulty) : ""}<div><b>${esc(x.level || "?")}</b><small>${x.type === "verification" ? "Verification" : "Completion"}${date ? " · " + date : ""}</small>${status === "rejected" && x.reason ? `<small class="pp-hreason">Reason: ${esc(x.reason)}</small>` : ""}</div></div><span class="pp-pill st-${status}">${SUB_LABEL[status]}</span></div>`;
+  }).join("");
+}
 function renderProfile() {
   const el = $("#profile");
   if (!el || !$("#v-profile").classList.contains("on")) return;
@@ -504,7 +559,7 @@ function renderProfile() {
     if (!ME) return msg(`<h2>Your profile</h2><p>Login with Discord to see your profile.</p><button class="btn" id="pp-login" type="button">Login with Discord</button>`);
     name = ACCOUNTS[ME.id] || "";
     if (!name) return msg(`<h2>${esc(ME.name)}</h2>` + (apiReady()
-      ? `<p>Your Discord account is not linked to a player yet.<br>Type the name you play under, exactly as it appears in the records, and staff will approve the link.</p><div class="pp-req"><input id="pp-name" maxlength="32" placeholder="Player name" aria-label="Player name"><button class="btn" id="pp-req" type="button">Request link</button></div><p class="empty" id="pp-status" aria-live="polite"></p><button class="btn alt" id="pp-logout" type="button">Logout</button>`
+      ? `<p>Your Discord account is not linked to a player yet.<br>Type the name you play under, exactly as it appears in the records, and staff will approve the link.</p><div class="pp-req"><input id="pp-name" maxlength="32" placeholder="Player name" aria-label="Player name"><button class="btn" id="pp-req" type="button">Request link</button></div><p class="empty" id="pp-status" aria-live="polite"></p><button class="btn alt" id="pp-logout" type="button">Logout</button><div class="pp-hist">${historyHtml()}</div>`
       : `<p>Your Discord account is not linked to a player yet.<br>Ask a staff member to link it with the /link command, then refresh this page.</p><button class="btn alt" id="pp-logout" type="button">Logout</button>`));
     isOwn = true;
   }
@@ -518,9 +573,12 @@ function renderProfile() {
   const pos = ranked.indexOf(p) + 1;
   const hardest = p.beaten[0];
   const tabs = [["completed", "Completed", p.beaten], ["verified", "Verified", p.verified], ["created", "Created", p.created]];
-  const list = (tabs.find((t) => t[0] === PTAB) || tabs[0])[2];
+  const showSubs = isOwn && !!ME.token && apiReady();
+  if (showSubs) tabs.push(["submissions", "Submissions", MYSUBS || []]);
+  const tab = tabs.find((t) => t[0] === PTAB) || tabs[0];
+  const list = tab[2];
   const row = (x) =>
-    `<button class="pp-row" type="button" data-i="${x.rank - 1}"><span class="rank">#${x.rank}</span>${iconTag(x.l.difficulty)}<span class="nm">${esc(x.l.name)}</span><small>${PTAB === "completed" ? `${x.value} pts${x.verified ? " · verified" : ""}` : ""}</small></button>`;
+    `<button class="pp-row" type="button" data-i="${x.rank - 1}"><span class="rank">#${x.rank}</span>${iconTag(x.l.difficulty)}<span class="nm">${esc(x.l.name)}</span><small>${tab[0] === "completed" ? `${x.value} pts${x.verified ? " · verified" : ""}` : ""}</small></button>`;
   const stat = (val, label) => `<div class="pp-stat"><b>${val}</b><span>${label}</span></div>`;
   const avatar = isOwn
     ? `<img class="pp-av" src="${esc(avatarUrl(ME))}" alt="">`
@@ -542,8 +600,8 @@ function renderProfile() {
       ${isOwn ? `<button class="btn alt" id="pp-logout" type="button">Logout</button>` : ""}
     </aside>
     <section class="pp-main">
-      <div class="pp-tabs">${tabs.map((t) => `<button type="button" data-tab="${t[0]}" class="${t[0] === PTAB ? "on" : ""}">${t[1]} (${t[2].length})</button>`).join("")}</div>
-      ${list.length ? list.map(row).join("") : `<p class="empty">Nothing here yet.</p>`}
+      <div class="pp-tabs">${tabs.map((t) => `<button type="button" data-tab="${t[0]}" class="${t[0] === tab[0] ? "on" : ""}">${t[1]}${t[0] === "submissions" && MYSUBS === null ? "" : ` (${t[2].length})`}</button>`).join("")}</div>
+      ${tab[0] === "submissions" ? historyHtml() : list.length ? list.map(row).join("") : `<p class="empty">Nothing here yet.</p>`}
     </section>
   </div>`;
 }
@@ -555,6 +613,7 @@ $("#profile").addEventListener("click", (e) => {
   else if (b.id === "pp-login") startLogin();
   else if (b.id === "pp-logout") logout();
   else if (b.id === "pp-req") requestLink();
+  else if (b.id === "pp-hist-retry") { MYSUBS_STATE = ""; MYSUBS = null; loadSubs(); renderProfile(); }
 });
 $("#acct").addEventListener("click", () => { if (ME) location.hash = "#profile"; else startLogin(); });
 updateAccountUi();
@@ -642,6 +701,8 @@ $("#sub").addEventListener("submit", async (e) => {
   try {
     await api("/submit", { type: isVerification ? "verification" : "completion", level: levelName, levelId, link: v("link"), device: v("device"), hz: v("hz"), raw: v("raw"), notes: v("notes"), player: v("player") });
     f.reset();
+    MYSUBS = null;
+    MYSUBS_STATE = "";
     $("#sf-link-label").textContent = "Completion link";
     if (f.elements.level) f.elements.level.placeholder = "Search a level";
     msg.textContent = isVerification ? "Submitted! Staff will review your verification soon." : "Submitted! Staff will review your record soon.";
@@ -651,9 +712,74 @@ $("#sub").addEventListener("submit", async (e) => {
   go.disabled = false;
 });
 
+/* ===== ILL: IMPOSSIBLE LEVEL LIST ===== */
+let ILL_Q = "";
+const safeHref = (u) => {
+  const x = String(u || "").trim();
+  if (/^https?:\/\/\S+$/i.test(x)) return x;
+  if (/^[\w\/.-]+$/.test(x) && !x.includes("..")) return x;   // a file in this site, like assets/gmd/level.gmd
+  return "";
+};
+function illRows() {
+  const q = ILL_Q.trim().toLowerCase();
+  const rows = ILL.map((x, i) => ({ x, rank: i + 1 })).filter(({ x }) =>
+    !q || [x.name, x.tel, x.id, x.difficulty, ...(Array.isArray(x.creators) ? x.creators : [])].some((s) => String(s ?? "").toLowerCase().includes(q)));
+  if (!rows.length) return `<p class="empty">${ILL.length ? "No level matches your search." : "No entries yet."}</p>`;
+  return rows.map(({ x, rank }) => {
+    const tel = x.tel && LEVELS.find((l) => l.name.toLowerCase() === String(x.tel).toLowerCase());
+    const id = Number(x.id) > 0 ? String(Math.trunc(Number(x.id))) : "";
+    const gmd = safeHref(x.gmd), vid = safeHref(x.video);
+    const creators = Array.isArray(x.creators) ? x.creators.map(esc).join(", ") : "";
+    const ext = (u) => (/^https?:/i.test(u) ? 'target="_blank" rel="noopener noreferrer"' : "download");
+    return `<div class="ill-row">
+      <div class="ill-rank">#${rank}</div>
+      <div class="ill-main">
+        <div class="ill-name">${esc(x.name)}</div>
+        <div class="ill-meta">
+          ${creators ? `<span>by ${creators}</span>` : ""}
+          ${tel ? `<button class="ill-tel" type="button" data-i="${LEVELS.indexOf(tel)}">TEL version: ${iconTag(tel.difficulty)}${esc(tel.name)}</button>` : x.tel ? `<span>TEL version: ${esc(x.tel)}</span>` : ""}
+          ${id ? `<span>ID ${id}</span>` : ""}
+        </div>
+      </div>
+      <div class="ill-side">
+        ${x.difficulty ? `<span class="ill-diff">${esc(String(x.difficulty).slice(0, 60))}</span>` : ""}
+        <div class="ill-btns">
+          ${id ? `<button class="btn alt" type="button" data-copy="${id}">Copy ID</button>` : ""}
+          ${gmd ? `<a class="btn alt" href="${esc(gmd)}" ${ext(gmd)}>GMD</a>` : ""}
+          ${vid ? `<a class="btn alt" href="${esc(vid)}" target="_blank" rel="noopener noreferrer">Video</a>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+function renderIll() {
+  const el = $("#ill");
+  if (!el || !$("#v-ill").classList.contains("on")) return;
+  el.innerHTML = `<div class="ill-wrap">
+    <h1 class="ill-title">Impossible Level List</h1>
+    <p class="ill-sub">The impossible originals behind the TEL levels, from the hardest to the easiest, with their level ID, GMD file and an approximate difficulty.</p>
+    <input class="ill-q" id="ill-q" type="search" placeholder="Search a level, a creator or an ID" value="${esc(ILL_Q)}" autocomplete="off">
+    <div id="ill-list">${illRows()}</div>
+  </div>`;
+}
+$("#ill").addEventListener("input", (e) => {
+  if (e.target.id !== "ill-q") return;
+  ILL_Q = e.target.value;
+  $("#ill-list").innerHTML = illRows();
+});
+$("#ill").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.i !== undefined) { sel = +b.dataset.i; location.hash = "#list"; renderRows(); renderDetail(); }
+  else if (b.dataset.copy) {
+    const done = () => { b.textContent = "Copied!"; setTimeout(() => { b.textContent = "Copy ID"; }, 1200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done).catch(() => {});
+  }
+});
+
 /* ===== START ===== */
 addEventListener("hashchange",route);
-route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette();renderProfile();renderSubmit()});
+route();loadData().then(()=>{renderRows();renderDetail();renderLB();initRoulette();renderProfile();renderSubmit();renderIll()});
 </script>
 </body>
 </html>
